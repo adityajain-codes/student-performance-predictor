@@ -1,0 +1,9 @@
+Task,Scenario,Model,Holdout_MAE,Holdout_RMSE,Holdout_R2,CV_MAE_Mean,CV_MAE_Std,CV_RMSE_Mean,CV_RMSE_Std,CV_R2_Mean,CV_R2_Std
+Regression,With G1 & G2,Linear Regression,0.9496,1.4726,0.8197,0.991,0.0368,1.6024,0.0972,0.8245,0.0282
+Regression,With G1 & G2,Ridge Regression,0.9482,1.4716,0.82,0.9902,0.0365,1.6019,0.097,0.8246,0.0282
+Regression,With G1 & G2,Decision Tree Regressor,0.818,1.3493,0.8486,0.96,0.0645,1.6905,0.1617,0.8029,0.0428
+Regression,With G1 & G2,Random Forest Regressor,0.8581,1.4345,0.8289,0.8949,0.0339,1.456,0.0997,0.8554,0.0213
+Regression,Without G1 & G2 (Early Warning),Linear Regression,2.4658,3.397,0.0407,2.5493,0.0712,3.5032,0.1397,0.1678,0.063
+Regression,Without G1 & G2 (Early Warning),Ridge Regression,2.4649,3.3963,0.041,2.5479,0.0706,3.5015,0.139,0.1686,0.0626
+Regression,Without G1 & G2 (Early Warning),Decision Tree Regressor,2.6327,3.7197,-0.1503,2.7065,0.0968,3.8023,0.1133,0.0185,0.0829
+Regression,Without G1 & G2 (Early Warning),Random Forest Regressor,2.2967,3.2709,0.1106,2.3498,0.058,3.2407,0.0674,0.2881,0.0376

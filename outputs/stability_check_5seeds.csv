@@ -1,0 +1,6 @@
+Seed,Selected_Model,Threshold_P_Fail,Fail_Recall,False_Alarms,Pass_Recall,Balanced_Accuracy,Macro_F1
+42,Random Forest (Balanced),0.315,0.9348,65,0.6012,0.768,0.6504
+100,Random Forest (Balanced),0.32,0.8913,67,0.589,0.7401,0.6299
+202,Random Forest (Balanced),0.33,0.8478,54,0.6687,0.7583,0.6713
+303,Random Forest (Balanced),0.33,0.7609,61,0.6258,0.6933,0.616
+404,Random Forest (Balanced),0.32,0.7391,57,0.6503,0.6947,0.6254

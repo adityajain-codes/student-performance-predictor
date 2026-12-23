@@ -1,0 +1,2 @@
+Model,Threshold_P_Fail,Test_N,Test_Fails,Test_Passes,Caught_Fails_TN,Missed_Fails_FP,False_Alarms_FN,Correct_Passes_TP,Fail_Recall,Fail_Precision,Pass_Recall,Pass_Precision,Balanced_Accuracy,Macro_F1,Accuracy
+Random Forest (Balanced),0.315,209,46,163,43,3,65,98,0.9348,0.3981,0.6012,0.9703,0.768,0.6504,0.6746
