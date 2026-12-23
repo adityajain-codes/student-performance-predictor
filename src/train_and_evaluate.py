@@ -406,6 +406,92 @@ def run_early_warning_stability_check(
     return pd.DataFrame(seed_rows)
 
 
+def evaluate_g1_only_cv_comparison(
+    df: pd.DataFrame, groups: pd.Series, no_grades_reg_df: pd.DataFrame, no_grades_cv_df: pd.DataFrame
+) -> pd.DataFrame:
+    """Compare G1-included (G2-excluded) vs. No-G1/G2 using cross-validation only."""
+    # 1. Regression: 5-fold GroupKFold with G1 included, G2 excluded (drop G2, G3)
+    X_reg = df.drop(columns=["G2", "G3"])
+    y_reg = df["G3"]
+    gkf = GroupKFold(n_splits=5)
+    rf_reg = Pipeline([
+        ("preprocessor", build_preprocessor(X_reg)),
+        ("model", RandomForestRegressor(n_estimators=200, random_state=RANDOM_STATE, n_jobs=-1)),
+    ])
+    reg_cv = cross_validate(
+        rf_reg, X_reg, y_reg, groups=groups, cv=gkf,
+        scoring=["neg_mean_absolute_error", "r2"],
+    )
+    g1_mae_mean = float((-reg_cv["test_neg_mean_absolute_error"]).mean())
+    g1_mae_std = float((-reg_cv["test_neg_mean_absolute_error"]).std())
+    g1_r2_mean = float(reg_cv["test_r2"].mean())
+    g1_r2_std = float(reg_cv["test_r2"].std())
+
+    # 2. Classification: same 80% training split + 5-fold StratifiedGroupKFold + >=80% Fail Recall rule
+    X_clf = df.drop(columns=["G2", "G3"])
+    y_clf = (df["G3"] >= 10).astype(int)
+    outer_sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    train_idx, _ = next(outer_sgkf.split(X_clf, y_clf, groups=groups))
+    X_train, y_train, g_train = X_clf.iloc[train_idx], y_clf.iloc[train_idx], groups.iloc[train_idx]
+
+    inner_sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+    candidates = {
+        "Logistic Regression (Balanced)": LogisticRegression(max_iter=1000, class_weight="balanced", random_state=RANDOM_STATE),
+        "Random Forest (Balanced)": RandomForestClassifier(n_estimators=200, class_weight="balanced", random_state=RANDOM_STATE, n_jobs=-1),
+    }
+    thresholds = np.round(np.linspace(0.05, 0.95, 181), 4)
+    best_per_model = []
+    for m_name, est in candidates.items():
+        pipe = Pipeline([("preprocessor", build_preprocessor(X_train)), ("model", est)])
+        p_fail_oof = cross_val_predict(
+            pipe, X_train, y_train, groups=g_train, cv=inner_sgkf, method="predict_proba"
+        )[:, 0]
+        feasible = []
+        for t in thresholds:
+            pred_t = np.where(p_fail_oof >= t, 0, 1)
+            f_rec = recall_score(y_train, pred_t, pos_label=0)
+            if f_rec >= 0.80:
+                _, _, fn, _ = confusion_matrix(y_train, pred_t).ravel()
+                feasible.append({
+                    "Clf_Model": m_name,
+                    "Threshold_P_Fail": float(t),
+                    "CV_Fail_Recall": round(float(f_rec), 4),
+                    "CV_False_Alarms": int(fn),
+                    "CV_Balanced_Acc": float(balanced_accuracy_score(y_train, pred_t)),
+                })
+        best_per_model.append(
+            pd.DataFrame(feasible).sort_values(["CV_False_Alarms", "CV_Balanced_Acc"], ascending=[True, False]).iloc[0]
+        )
+    g1_clf = pd.DataFrame(best_per_model).sort_values(
+        ["CV_False_Alarms", "CV_Balanced_Acc"], ascending=[True, False]
+    ).iloc[0]
+
+    # Pull existing No-G1/G2 CV metrics without modifying them
+    no_reg = no_grades_reg_df[no_grades_reg_df["Model"] == "Random Forest Regressor"].iloc[0]
+    no_clf = no_grades_cv_df.iloc[0]
+
+    return pd.DataFrame([
+        {
+            "Scenario": "Without G1 & G2 (Early Warning)",
+            "CV_R2": f"{no_reg['CV_R2_Mean']:.4f} ± {no_reg['CV_R2_Std']:.4f}",
+            "CV_MAE": f"{no_reg['CV_MAE_Mean']:.4f} ± {no_reg['CV_MAE_Std']:.4f}",
+            "Clf_Model": no_clf["Model"],
+            "Threshold_P_Fail": no_clf["Threshold_P_Fail"],
+            "CV_Fail_Recall": no_clf["Train_CV_Fail_Recall"],
+            "CV_False_Alarms": int(no_clf["Train_CV_False_Alarms"]),
+        },
+        {
+            "Scenario": "With G1 Only (G2 Excluded)",
+            "CV_R2": f"{g1_r2_mean:.4f} ± {g1_r2_std:.4f}",
+            "CV_MAE": f"{g1_mae_mean:.4f} ± {g1_mae_std:.4f}",
+            "Clf_Model": g1_clf["Clf_Model"],
+            "Threshold_P_Fail": g1_clf["Threshold_P_Fail"],
+            "CV_Fail_Recall": g1_clf["CV_Fail_Recall"],
+            "CV_False_Alarms": int(g1_clf["CV_False_Alarms"]),
+        },
+    ])
+
+
 def plot_outputs(
     reg_df: pd.DataFrame,
     final_clf_name: str,
@@ -482,6 +568,9 @@ def main() -> None:
     stability_df = run_early_warning_stability_check(df_combined, groups)
     stability_df.to_csv(OUTPUT_DIR / "stability_check_5seeds.csv", index=False)
 
+    g1_vs_no_df = evaluate_g1_only_cv_comparison(df_combined, groups, reg_without, selection_df)
+    g1_vs_no_df.to_csv(OUTPUT_DIR / "g1_only_vs_no_grades_cv.csv", index=False)
+
     plot_outputs(
         reg_all,
         str(test_df.iloc[0]["Model"]),
@@ -503,6 +592,8 @@ def main() -> None:
     print(stability_df.to_string(index=False))
     for col in ["Threshold_P_Fail", "Fail_Recall", "False_Alarms", "Pass_Recall", "Balanced_Accuracy", "Macro_F1"]:
         print(f"  {col:18s}: mean={stability_df[col].mean():.4f} | range=[{stability_df[col].min():.4f}, {stability_df[col].max():.4f}]")
+    print("\n=== CV-Only Comparison: With G1 Only (G2 Excluded) vs. Without G1 & G2 ===")
+    print(g1_vs_no_df.to_string(index=False))
 
 
 if __name__ == "__main__":

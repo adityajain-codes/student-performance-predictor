@@ -26,6 +26,7 @@ An end-to-end Machine Learning project that predicts secondary school student pe
 │   ├── early_warning_cv_selection.csv      # Train-only CV threshold selection results
 │   ├── classification_metrics.csv          # Final early-warning test-set metrics
 │   ├── stability_check_5seeds.csv          # 5-seed early-warning stability check
+│   ├── g1_only_vs_no_grades_cv.csv         # CV-only comparison: G1-only vs. No-G1/G2
 │   └── model_comparison_metrics.csv        # Combined metrics summary
 ├── src/
 │   └── train_and_evaluate.py               # Modular end-to-end pipeline script
@@ -90,6 +91,15 @@ Repeating the full group-aware 80/20 split + train-only CV threshold selection a
 | Pass Recall | 0.6270 | 0.5890 – 0.6687 |
 | **Balanced Accuracy** | **0.7309** | 0.6933 – 0.7680 |
 | Macro F1 | 0.6386 | 0.6160 – 0.6713 |
+
+### Mid-Term (`G1` Only, `G2` Excluded) vs. Early-Warning (`No G1/G2`) — Cross-Validation Only
+
+Comparing both scenarios strictly via 5-fold group-aware cross-validation in `src/train_and_evaluate.py` (not evaluated on the held-out test set; using the same `GroupKFold` regression and `StratifiedGroupKFold` `>= 80%` Fail Recall rule on training data):
+
+| Scenario | CV R² (Mean ± Std) | CV MAE (Mean ± Std) | Selected Classifier | `P(Fail)` Threshold | CV Fail Recall | CV False Alarms |
+| :--- | :---: | :---: | :--- | :---: | :---: | :---: |
+| **Without G1 & G2 (Early Warning)** | 0.2881 ± 0.0376 | 2.3498 ± 0.0580 | Random Forest (Balanced) | 0.315 | 0.8098 | 256 |
+| **With G1 Only (G2 Excluded)** | **0.7259 ± 0.0224** | **1.3995 ± 0.0677** | Random Forest (Balanced) | 0.470 | **0.8152** | **81** |
 
 ---
 
